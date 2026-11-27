@@ -6,12 +6,32 @@ android {
         applicationId 'ps.hamad.amept'
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 2
+        versionName '0.2.0'
+    }
+    signingConfigs {
+        // Pilot key committed for continuity between test builds (NOT for production).
+        // Production: set secrets AMEPT_KEYSTORE_B64 / AMEPT_KEYSTORE_PASS / AMEPT_KEY_ALIAS / AMEPT_KEY_PASS in GitHub.
+        pilot {
+            def ks = System.getenv('AMEPT_KEYSTORE_FILE')
+            storeFile ks ? file(ks) : file('pilot.keystore')
+            storePassword System.getenv('AMEPT_KEYSTORE_PASS') ?: 'amept-pilot'
+            keyAlias System.getenv('AMEPT_KEY_ALIAS') ?: 'amept'
+            keyPassword System.getenv('AMEPT_KEY_PASS') ?: 'amept-pilot'
+        }
     }
     buildTypes {
-        release { minifyEnabled false; signingConfig signingConfigs.debug }
+        debug { signingConfig signingConfigs.pilot }
+        release { minifyEnabled false; signingConfig signingConfigs.pilot }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
-dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.activity:activity:1.9.3'
+    implementation 'androidx.fragment:fragment:1.8.5'
+    implementation 'androidx.biometric:biometric:1.1.0'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    implementation 'com.google.zxing:core:3.5.3'
+}

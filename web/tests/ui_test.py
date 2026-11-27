@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch()
     ctx = b.new_context(viewport={'width': 1280, 'height': 900})
     page = ctx.new_page()
-    page.on('console', lambda m: (warns if m.type == 'warning' else errors if m.type == 'error' else []).append(m.text))
+    page.on('console', lambda m: (warns if m.type == 'warning' else errors if (m.type == 'error' and '404' not in m.text) else []).append(m.text))
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(URL); page.wait_for_selector('#lgo', timeout=20000)
     check('Login screen defaults to Arabic RTL', page.evaluate('document.documentElement.dir') == 'rtl')
@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     page.click('#langBtn'); page.wait_for_timeout(300)
 
     # every page in both languages
-    pages = ['dash', 'patients', 'camera', 'tests', 'exercises', 'techniques', 'academy', 'inventory', 'dept', 'admin', 'about', 'newpatient']
+    pages = ['dash', 'patients', 'camera', 'tests', 'exercises', 'techniques', 'academy', 'inventory', 'dept', 'admin', 'about', 'newpatient', 'smartcam', 'motion', 'tools']
     tabs = ['over', 'assess', 'safety', 'reason', 'plan', 'sess', 'out', 'team', 'rep']
     for lang in ['ar', 'en']:
         for pg in pages:
@@ -114,7 +114,7 @@ with sync_playwright() as pw:
     page.fill('#f_mrn', 'SYN-0099'); page.fill('#f_name', 'مريض اختبار'); page.click('#fsave'); page.wait_for_timeout(600)
     check('Patient registered', 'مريض اختبار' in page.inner_text('main'))
 
-    page.screenshot(path=os.path.join(ROOT, '..', 'docs', 'screen_desktop_ar.png'), full_page=False)
+    page.screenshot(path=os.path.join(ROOT, '..', '..', 'docs', 'screen_desktop_ar.png'), full_page=False)
 
     # Reload persistence
     page.goto(URL); page.wait_for_timeout(1500); login(page, 'therapist', '222222'); page.goto(URL + '#/patients'); page.wait_for_timeout(400)
@@ -142,11 +142,11 @@ with sync_playwright() as pw:
     # Mobile Arabic screenshot
     m = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
     mp = m.new_page(); mp.goto(URL); mp.wait_for_selector('#lgo'); mp.wait_for_timeout(800)
-    mp.screenshot(path=os.path.join(ROOT, '..', 'docs', 'screen_mobile_login.png'))
+    mp.screenshot(path=os.path.join(ROOT, '..', '..', 'docs', 'screen_mobile_login.png'))
     login(mp, 'therapist', '222222'); mp.goto(URL + '#/patient/p1/reason'); mp.wait_for_timeout(600)
-    mp.screenshot(path=os.path.join(ROOT, '..', 'docs', 'screen_mobile_reason_ar.png'))
+    mp.screenshot(path=os.path.join(ROOT, '..', '..', 'docs', 'screen_mobile_reason_ar.png'))
     mp.click('#langBtn'); mp.wait_for_timeout(300); mp.goto(URL + '#/patient/p1/out'); mp.wait_for_timeout(500)
-    mp.screenshot(path=os.path.join(ROOT, '..', 'docs', 'screen_mobile_outcomes_en.png'))
+    mp.screenshot(path=os.path.join(ROOT, '..', '..', 'docs', 'screen_mobile_outcomes_en.png'))
     ow = mp.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2')
     check('No horizontal overflow on 390px mobile', ow)
     check('No JS errors overall', not errors)

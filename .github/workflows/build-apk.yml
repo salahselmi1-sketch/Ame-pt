@@ -2,6 +2,8 @@ name: Build AME PT APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,18 +13,48 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Android SDK (preinstalled on runner)
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Unit tests (clinical engine, sensors, pose)
+        run: node --test web/tests/*.test.js
+      - name: Build web app into Android assets
+        run: python3 web/build.py
+      - name: Bundle on-device pose model (MediaPipe Tasks Vision, offline)
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          set -e
+          MP=app/src/main/assets/mp
+          mkdir -p $MP/wasm /tmp/mp
+          cd /tmp/mp && npm pack @mediapipe/tasks-vision@0.10.14 && tar xzf mediapipe-tasks-vision-0.10.14.tgz && cd -
+          cp /tmp/mp/package/vision_bundle.mjs $MP/
+          cp /tmp/mp/package/wasm/* $MP/wasm/
+          curl -fsSL -o $MP/pose_landmarker_lite.task https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+          ls -la $MP $MP/wasm
+          cp /tmp/mp/package/LICENSE $MP/LICENSE-mediapipe.txt || true
+      - name: Optional production keystore from secrets
+        env:
+          KS: ${{ secrets.AMEPT_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > /tmp/release.keystore; echo "AMEPT_KEYSTORE_FILE=/tmp/release.keystore" >> $GITHUB_ENV; fi
+      - name: Android SDK
+        run: |
           echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > local.properties
           yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build APK
+        env:
+          AMEPT_KEYSTORE_PASS: ${{ secrets.AMEPT_KEYSTORE_PASS }}
+          AMEPT_KEY_ALIAS: ${{ secrets.AMEPT_KEY_ALIAS }}
+          AMEPT_KEY_PASS: ${{ secrets.AMEPT_KEY_PASS }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
+          set -o pipefail
+          ./gradlew --no-daemon assembleRelease 2>&1 | tee /tmp/build.log
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/AME_PT-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk out/AME_PT-release.apk
+          cp app/build/outputs/apk/release/app-release.apk out/AME_PT.apk
+      - name: Report build errors as annotations
+        if: failure()
+        run: |
+          grep -E "error:|e: |What went wrong|Could not|FAILED|Exception" -A2 /tmp/build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done || true
       - uses: actions/upload-artifact@v5
         with:
           name: AME_PT-apk
@@ -32,7 +64,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v0.1.0-build${{ github.run_number }}"
-          gh release create "$TAG" out/*.apk --title "AME PT $TAG" --notes "Automatic build. Debug-signed APK for testing. Not clinically validated." --target "${{ github.sha }}"
-permissions:
-  contents: write
+          V=$(grep versionName app/build.gradle | sed -E "s/.*'(.*)'.*/\1/")
+          TAG="v$V-build${{ github.run_number }}"
+          gh release create "$TAG" out/AME_PT.apk --title "AME PT $TAG" --notes "Automatic build. Pilot-signed APK for testing. Not clinically validated." --target "${{ github.sha }}"

@@ -180,9 +180,11 @@
     $('#langBtn').onclick = () => { prefs.lang = prefs.lang === 'ar' ? 'en' : 'ar'; savePrefs(); renderLogin(msg); };
     const go = async () => { $('#lgo').disabled = true; const ok = await login(val('lu'), val('lp')); if (ok) { bump(); location.hash = '#dash'; render(); } else { $('#lerr').textContent = t('badLogin'); $('#lgo').disabled = false; } };
     $('#lgo').onclick = go; $('#lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+    EXT.hooks.login.forEach(f => { try { f(); } catch (e) { console.error(e); } });
   }
 
   /* ---------------- Shell ---------------- */
+  const EXT = { pages: {}, hooks: { patientOverview: [], report: [], login: [], afterRender: [] } };
   const NAV = [['g_clin'], ['dash', 'nav_dash', '▦'], ['patients', 'nav_patients', '👤'], ['camera', 'nav_cam', '📷'], ['g_lib'], ['tests', 'nav_tests', '🔎'], ['exercises', 'nav_ex', '🏋'], ['techniques', 'nav_tech', '✋'], ['academy', 'nav_acad', '🎓'], ['g_dept'], ['inventory', 'nav_inv', '📦'], ['dept', 'nav_rep', '📊'], ['admin', 'nav_admin', '⚙'], ['about', 'nav_about', 'ℹ']];
   function shell(route, content) {
     const crit = DB.alerts.filter(a => a.state === 'open' && a.severity === 'critical').length;
@@ -208,7 +210,8 @@
     const parts = location.hash.replace(/^#\/?/, '').split(/[-\/]/);
     const r = parts[0] || 'dash';
     const pages = { dash: pgDash, patients: pgPatients, patient: pgPatient, newpatient: pgPatientForm, editpatient: pgPatientForm, camera: pgCamera, tests: pgTests, exercises: pgExercises, techniques: pgTech, academy: pgAcademy, inventory: pgInventory, dept: pgDept, admin: pgAdmin, about: pgAbout };
-    (pages[r] || pgDash)(parts.slice(1), r);
+    (pages[r] || EXT.pages[r] || pgDash)(parts.slice(1), r);
+    EXT.hooks.afterRender.forEach(f => { try { f(r); } catch (e) { console.error(e); } });
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', () => { if (session) render(); });
@@ -306,7 +309,8 @@
 
   function resultLine(a) { const r = A.score(a); if (a.type === 'special') return `${esc(a.testName || '')}: <b>${esc(a.raw)}</b>`; return r.ok ? `<b class="ltr">${esc(r.value)}${esc(r.unit && r.unit !== '' && !String(r.value).includes(r.unit) ? ' ' + r.unit : '')}</b> — ${esc(tx(r.interpretation || r.category))}` : `<span class="blocked">${esc(tx(r.error))}</span>`; }
 
-  function tabOver(p) {
+  function tabOver(p) { tabOver0(p); EXT.hooks.patientOverview.forEach(f => { try { f(p, tabEl()); } catch (e) { console.error(e); } }); }
+  function tabOver0(p) {
     const latest = A.latestResults(p.assessments);
     const lastScr = DB.screenings.filter(s => s.patientId === p.id).slice(-1)[0];
     const kv = (k, v) => v ? `<div><b class="muted">${esc(t(k))}</b><div>${esc(v)}</div></div>` : '';
@@ -588,7 +592,7 @@
     if (!can('reports')) { tabEl().innerHTML = `<div class="banner">${t('noPerm')}</div>`; return; }
     tabEl().innerHTML = `<div class="card noprint"><div class="grid">${field(t('reportType'), `<select id="rk">${['initial', 'plan', 'progress', 'soap', 'hep', 'referral', 'discharge'].map(k => opt(k, t('r_' + k))).join('')}</select>`)}${field(t('reportLang'), `<select id="rl">${opt('ar', 'العربية', prefs.lang)}${opt('en', 'English', prefs.lang)}</select>`)}</div>
       <div class="row end" style="margin-top:8px"><button class="btn" id="rg">${t('generate')}</button><button class="btn" id="rc">${t('copy')}</button><button class="btn pri" id="rp">${t('print')}</button></div><div class="muted">${t('printNote')}</div></div><div id="rout"></div>`;
-    const gen = () => { $('#rout').innerHTML = reportHTML(p, val('rk'), val('rl')); audit('report.generate', p.mrn + ' ' + val('rk')); };
+    const gen = () => { $('#rout').innerHTML = reportHTML(p, val('rk'), val('rl')); audit('report.generate', p.mrn + ' ' + val('rk')); EXT.hooks.report.forEach(f => { try { f(p, val('rk'), val('rl')); } catch (e) { console.error(e); } }); };
     $('#rc').onclick = () => { try { navigator.clipboard.writeText($('#rout').innerText).then(() => toast(t('copied')), () => toast(t('printNote'))); } catch (e) { toast(t('printNote')); } };
     $('#rg').onclick = gen; $('#rp').onclick = () => { gen(); persist(); doPrint(); }; gen();
   }
@@ -735,6 +739,7 @@
 
   /* ---------------- Boot ---------------- */
   async function boot() {
+    await Promise.resolve();
     applyDir();
     if (!window.crypto || !window.crypto.subtle) { document.body.innerHTML = '<div class="login"><div class="banner crit">WebCrypto unavailable — open over HTTPS or localhost. / التشفير غير متاح.</div></div>'; return; }
     const m = store.get(K_META);
@@ -742,6 +747,9 @@
     meta = JSON.parse(store.get(K_META));
     renderLogin();
   }
+  async function doLogin(u, pin) { const ok = await login(u, pin); if (ok) { bump(); location.hash = '#dash'; render(); } return ok; }
   window.__AME_TEST = { login, getDB: () => DB, t, D };
+  window.__AME_UI = { D, t, tx, esc, $, $$, today, nowISO, uid, shell, toast, sevChip, statusChip, opt, field, inp, chk, val, getP, pick, JOINTS, CONDITIONS, can, commit, persist, audit, render, download, doPrint, reportHTML, doLogin,
+    getDB: () => DB, getSession: () => session, getMeta: () => meta, opts, EXT, NAV, prefs: () => prefs, savePrefs, screenCtx, lock };
   boot();
 })();
