@@ -67,3 +67,20 @@ See the in-app page *Limitations & about*. Key items: no APK (web app instead); 
 
 ## 8. Release notes
 **v0.1.0 (2026-11-26)** — first working build: bilingual RTL/LTR UI, encrypted offline storage, RBAC, patients, 17 standardised measures, 24 special tests, 16 exercises, manual-therapy evidence table, 18 safety rules, 10 reasoning rules, plan approval + versioning, sessions + SOAP, outcomes trends, inventory with shortages/alternatives (NIS), referrals, 7 report types, department stats, anonymised export, admin rule governance, audit, backup/restore, academy (3 cases, 6 MCQs), 5 synthetic patients. Tests: 28 engine + 35 UI, all passing (see TEST_REPORT.md).
+
+---
+## v0.2.0 — Phone capabilities / قدرات الهاتف
+| Feature | Where | Notes |
+|---|---|---|
+| AI pose camera (MediaPipe, on-device, offline) | Smart camera | Live joint angle, exercise monitoring with rep counting, error detection (permitted-angle limit, trunk lean, knee valgus) → coaching pauses, vibration + voice cue, therapist approves continuation; gait video (cadence, step-time symmetry/CV, knee peaks, trunk lean); posture snapshot. Requires photo consent; blocked when a critical alert is open. 2-D estimates. |
+| Motion sensors | Motion sensors lab | Phone inclinometer ROM; balance sway (RMS, path, 95% ellipse) at L5; gait with phone at waist (steps, cadence, CV, symmetry, speed/step length if distance given); instrumented TUG with automatic turn detection and auto-stop. |
+| Voice & vibration | Phone tools | Arabic/English text-to-speech coaching, rep counting aloud, countdowns; vibration on errors. Install the Arabic voice in Android TTS settings if missing. |
+| Reminders | Phone tools | Local notifications (daily or once), survive reboot. Do not write patient names (lock screen). |
+| Fingerprint / face unlock | Phone tools → enable; login screen | PIN sealed in Android Keystore, released only after strong biometric. Re-enrol after fingerprint changes. |
+| PDF share / save | Patient → Reports | Arabic-correct PDF rendered by Android; share via WhatsApp/email after confidentiality confirmation; audited. |
+| QR patient cards | Patient overview; Phone tools → scan | QR holds only the MRN. |
+| Voice dictation 🎤 | All note fields | Android speech recognition; offline only with offline speech packs. |
+| Keep screen on | During recordings | — |
+
+**Signing:** builds are signed with a committed *pilot* key so updates install over previous versions (v0.1.0 must be uninstalled once). For real deployment add a private keystore as GitHub secrets (`AMEPT_KEYSTORE_B64`, `AMEPT_KEYSTORE_PASS`, `AMEPT_KEY_ALIAS`, `AMEPT_KEY_PASS`).
+**Third-party:** MediaPipe Tasks Vision 0.10.14 and Pose Landmarker Lite model (Apache-2.0, Google); ZXing / zxing-android-embedded (Apache-2.0).

@@ -1,6 +1,7 @@
 name: Build AME PT APK
 on:
   push:
+    paths-ignore: ['docs/**', '**.md']
   workflow_dispatch:
 permissions:
   contents: write
