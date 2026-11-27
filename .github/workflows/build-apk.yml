@@ -54,7 +54,7 @@ jobs:
       - name: Report build errors as annotations
         if: failure()
         run: |
-          grep -E "error:|e: |What went wrong|Could not|FAILED|Exception" -A2 /tmp/build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done || true
+          grep -E "error:|e: |What went wrong|Could not|FAILED|Exception|Duplicate class" -A2 /tmp/build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done || true
       - uses: actions/upload-artifact@v5
         with:
           name: AME_PT-apk
